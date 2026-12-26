@@ -109,9 +109,10 @@ def figure_2(out, switch_id: int = 346, no_basemap: bool = False) -> None:
     inside = amen[amen["d"] <= RADIUS_KM]
     print(f"  cell {switch_id}: D = {score:.4f}, {len(inside)} of {len(amen)} amenities within {RADIUS_KM} km")
 
-    fig = plt.figure(figsize=(WIDTH_CM * CM, 14.6 * CM))
-    map_size = 10.9
-    ax = axes_cm(fig, 0.15, 3.0, map_size, map_size)
+    H = 17.0
+    fig = plt.figure(figsize=(WIDTH_CM * CM, H * CM))
+    map_size, map_bottom = 10.5, 5.75
+    ax = axes_cm(fig, 0.15, map_bottom, map_size, map_size)
     L = m.VIEW_KM
     if layers is not None:
         m.draw_basemap(ax, layers, lat0, lon0)
@@ -137,8 +138,8 @@ def figure_2(out, switch_id: int = 346, no_basemap: bool = False) -> None:
     handles = []
     for grp, (label, color, marker) in m.GROUPS.items():
         d = inside[inside["group"] == grp]
-        handles.append(ax.scatter(d["x"], d["y"], s=16, c=color, marker=marker, edgecolors=INK,
-                                  linewidths=0.35, zorder=4, label=f"{label} ({len(d)})"))
+        handles.append(ax.scatter(d["x"], d["y"], s=13, c=color, marker=marker, edgecolors=INK,
+                                  linewidths=0.3, alpha=0.95, zorder=4, label=f"{label} ({len(d)})"))
 
     ax.add_patch(Circle((0, 0), RADIUS_KM, fill=False, ls=(0, (5, 3)), lw=1.1, ec=INK, zorder=5))
     tx, ty = m.to_km(station.latitude, station.longitude, lat0, lon0)
@@ -155,7 +156,7 @@ def figure_2(out, switch_id: int = 346, no_basemap: bool = False) -> None:
     ax.text(0.12, -RADIUS_KM - 0.07, f"r = {RADIUS_KM:g} km (≈15 min walk)", ha="center", va="top", color=INK,
             zorder=9, bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85))
     # indicator value and amenity count (requested by the co-author; formerly in the removed main title)
-    ax.text(-L + 0.1, -L + 0.1, f"D = {score:.2f}\n{len(inside)} of {len(amen)} amenities\nwithin {RADIUS_KM:g} km",
+    ax.text(-L + 0.1, -L + 0.1, f"D = {score:.3f}\n{len(inside):,} of {len(amen):,} amenities\nwithin {RADIUS_KM:g} km",
             ha="left", va="bottom", color=INK, zorder=9, linespacing=1.3,
             bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#9a9a93", lw=0.6, alpha=0.92))
     ax.set_xlim(-L, L)
@@ -169,7 +170,7 @@ def figure_2(out, switch_id: int = 346, no_basemap: bool = False) -> None:
     cax = ax.inset_axes([0.035, 0.925, 0.30, 0.028])
     cax.imshow(ramp(np.linspace(0, 1, 256))[None, :, :], aspect="auto", extent=(0, zmax, 0, 1))
     cax.set_yticks([])
-    cax.set_xticks([0, 50, 100])
+    cax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(nbins=3, integer=True))
     cax.tick_params(axis="x", length=2, pad=1)
     cax.set_xlabel("amenities per km²", labelpad=1)
     for sp in cax.spines.values():
@@ -179,7 +180,8 @@ def figure_2(out, switch_id: int = 346, no_basemap: bool = False) -> None:
     config = json.loads((BASE_PATH / "config.json").read_text())
     rows = [(m.GROUPS[g][1], m.SUBGROUP_LABELS.get(s, s), int((inside["subgroup"] == s).sum()))
             for g, subs in config.items() for s in subs][::-1]
-    bx = axes_cm(fig, 14.45, 3.0, 4.35, map_size)
+    bx_left = 15.0
+    bx = axes_cm(fig, bx_left, 1.75, WIDTH_CM - bx_left - 0.2, map_bottom + map_size - 1.75)
     yy = np.arange(len(rows))
     bx.barh(yy, [r[2] for r in rows], color=[r[0] for r in rows], height=0.68)
     bx.set_yticks(yy, [r[1] for r in rows])
@@ -188,7 +190,7 @@ def figure_2(out, switch_id: int = 346, no_basemap: bool = False) -> None:
     xmax = max(r[2] for r in rows)
     for i, r in enumerate(rows):
         bx.text(r[2] + 0.015 * xmax, i, str(r[2]), va="center", color=INK2)
-    bx.set_xlim(0, xmax * 1.16)
+    bx.set_xlim(0, xmax * 1.2)
     for sp in ("top", "right", "left"):
         bx.spines[sp].set_visible(False)
     bx.xaxis.grid(True, color="#e6e5e0", lw=0.6)
@@ -198,13 +200,13 @@ def figure_2(out, switch_id: int = 346, no_basemap: bool = False) -> None:
 
     # legend + data source (replace the former main title / footnote)
     star = Line2D([], [], marker="*", ms=11, mfc="white", mec=INK, mew=1.0, ls="none",
-                  label="Cell position (tower shifted 500 m)")
+                  label="Cell position (tower shifted 500 m along the azimuth)")
     tower = Line2D([], [], marker="1", ms=9, mew=1.6, color=INK, ls="none", label="Antenna tower")
     h_out.set_label("Amenities outside the circle")
-    order = [handles[0], handles[1], h_out, handles[2], handles[3], star, tower]
-    fig.legend(handles=order, loc="lower left", bbox_to_anchor=(0.15 / WIDTH_CM, 0.42 / 14.6), ncol=3,
-               frameon=False, handletextpad=0.3, columnspacing=0.8, labelspacing=0.3, borderaxespad=0)
-    fig.text(0.15 / WIDTH_CM, 0.1 / 14.6, "Base map and amenity data © OpenStreetMap contributors (ODbL).",
+    order = handles + [h_out, star, tower]
+    fig.legend(handles=order, loc="upper left", bbox_to_anchor=(0.15 / WIDTH_CM, (map_bottom - 0.25) / H), ncol=1,
+               frameon=False, handletextpad=0.3, labelspacing=0.28, borderaxespad=0)
+    fig.text(0.15 / WIDTH_CM, 0.1 / H, "Base map and amenity data © OpenStreetMap contributors (ODbL).",
              color=INK2, va="bottom")
     save(fig, out, "Figure_2")
 

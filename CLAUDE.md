@@ -53,7 +53,7 @@ must be non-technical.
 
 ## Final models and fixed decisions (do not change without asking)
 
-* Final models: `models/3_gaussian.pkl` and `models/4_gaussian.pkl` — gaussian MF, 3 MFs/input,
+* Final models (decided 2026-12-04): `models/3_triangular.pkl` and `models/4_triangular.pkl`, 8/3/3 split — 3 MFs/input,
   hybrid optimizer, loss "rmse", lr 0.01, 5 epochs, batch 256, overlap 0.5, margin 0.1.
   Hyper-parameters are mirrored in `scripts/q1/common.py::FINAL_HPARAMS`.
 * **RMSE is the only evaluation metric** reported (no MSE, no R²).
@@ -105,9 +105,14 @@ must be non-technical.
 * Q1 item 4 — LOEO (14 folds): 3-ind 0.2313 ± 0.0672, 4-ind 0.2243 ± 0.0819,
   4_abl3 0.2497 ± 0.0639. 4 vs 3: p = 0.57 (n.s.); 4 vs 4_abl3: p = 0.033, 4 better in 11/14.
   [`scripts/results/q1/loeo/`]
-* Q1 item 5 — CDR application: IM3 ≈ 48–49%, IM4_dest ≈ 52–55%, IM4_mean ≈ 52–54% per
-  interval; calibration/validation (80/20 by user, seed 42) mean |difference| 0.18% / 0.58% /
-  0.54%. Full paper-ready tables: `scripts/results/q1/cdr_application/cdr_application_report.md`.
+* Q1 item 5 — CDR application (FINAL: triangular 8/3/3 models + Index-4 v2, run 2026-12-06):
+  IM3 48.0–48.8%, IM4_dest 57.8–60.3% per interval (daily mean 48.5 / 59.6); cal/val max
+  |difference| 0.5 pp. `scripts/results/q1/cdr_application_D27/paper_tables.md`. Older runs
+  (`cdr_application/` = triangular + old D; paper draft Tables 10–11 = gaussian + old D) are superseded.
+* Index-4 v2 (2026-12-06): D follows the paper exactly (D = α·G + H, presence δ, α 1.5→2.5 by
+  distance from Trg nezavisnosti — centre point is an assumption awaiting Teodora's confirmation),
+  27 Table-1 subgroups / 6 groups, 1,303 amenities. `scripts/q1/index4_v2.py`; old D backed up in
+  `data/output/_backup_index4_v1_17subgroups/`.
 * Q1 item 6 — triangular vs trapezoidal: numerically identical on every split scheme.
   [`scripts/results/q1/triangular_vs_trapezoidal/`]
 * Total mobility (paper Fig. 16–17, Table 7): 348,409 pkm/day over 57,287 non-empty pairs;

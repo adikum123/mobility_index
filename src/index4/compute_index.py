@@ -33,38 +33,80 @@ def _haversine_km(lat1, lon1, lat2, lon2) -> np.ndarray:
     return 2 * _EARTH_RADIUS_KM * np.arcsin(np.sqrt(a))
 
 
-def station_accessibility_scores(
-    stations: list[Station], radius_km: float = RADIUS_KM
-) -> np.ndarray:
-    """Index-4 (amenity accessibility) score per station, normalised to [0, 1].
+# Indicator D as defined in the paper (Section 4.7, Table 1):
+#     D_i = alpha_i * G_i + H_i
+#     G_i = sum_j wG_j * delta_ij          delta_ij = 1 if n_ij >= 1, else 0   (diversity)
+#     H_i = sum_j beta_j * wH_j * min(n_ij, c_j)                             (abundance)
+# n_ij = amenities of subgroup j within RADIUS_KM of location i. alpha_i = 1.5 up to 1 km from the
+# city centre, 2.5 at the maximum distance from the centre, linear in between. The resulting values
+# are min-max normalised to [0, 1].
+#
+# ASSUMPTION (not stated in the paper): the city centre is Trg nezavisnosti (Independence Square),
+# Podgorica; the maximum distance is the largest centre distance over all cells.
+CITY_CENTRE = (42.4410, 19.2627)
+ALPHA_MIN, ALPHA_MAX = 1.5, 2.5
+ALPHA_INNER_KM = 1.0
 
-    For every amenity subgroup, the station gets
-        wG * n + beta * wH * min(n, c_cap)
-    where n is the number of amenities within ``radius_km`` of the station's
-    azimuth-adjusted position. Scores are summed over subgroups and min-max
-    normalised. Distances are vectorised haversine (the 1.5 km cut-off makes
-    the sphere/ellipsoid difference irrelevant).
-    """
+
+def indicator_d_value(counts: dict[str, int], weights: dict[str, dict], alpha: float) -> tuple[float, float, float]:
+    """(G, H, D) for one location: ``counts`` = subgroup -> n, ``weights`` = subgroup -> {wG, wH, beta, c_cap}."""
+    G = sum(weights[j]["wG"] * (1 if n >= 1 else 0) for j, n in counts.items())
+    H = sum(weights[j]["beta"] * weights[j]["wH"] * min(n, weights[j]["c_cap"]) for j, n in counts.items())
+    return G, H, alpha * G + H
+
+
+def alpha_by_distance(dist_km: np.ndarray) -> np.ndarray:
+    """alpha = 1.5 up to 1 km from the centre, 2.5 at the maximum distance, linear in between."""
+    dist_km = np.asarray(dist_km, dtype=np.float64)
+    d_max = float(dist_km.max())
+    if d_max <= ALPHA_INNER_KM:
+        return np.full_like(dist_km, ALPHA_MIN)
+    frac = np.clip((dist_km - ALPHA_INNER_KM) / (d_max - ALPHA_INNER_KM), 0.0, 1.0)
+    return ALPHA_MIN + (ALPHA_MAX - ALPHA_MIN) * frac
+
+
+def indicator_d_components(stations: list[Station], radius_km: float = RADIUS_KM) -> dict[str, np.ndarray]:
+    """Raw components per station: counts per subgroup, G, H, alpha, distance to centre, D (unnormalised)."""
     config = _load_config()
     coords = np.array([s.adjusted_coordinates() for s in stations])  # (n, 2)
-    scores = np.zeros(len(stations))
+    dist_centre = _haversine_km(coords[:, 0], coords[:, 1], CITY_CENTRE[0], CITY_CENTRE[1])
+    alpha = alpha_by_distance(dist_centre)
+    G = np.zeros(len(stations))
+    H = np.zeros(len(stations))
+    counts = {}
 
     for group, subgroups in config.items():
         for subgroup, subgroup_config in subgroups.items():
             w = subgroup_config["weights"]
             path = BASE_PATH / f"{group}__{subgroup}.csv"
             if not path.exists():
-                print(f"Missing amenity file {path.name}; skipping")
-                continue
+                raise FileNotFoundError(f"Missing amenity file {path.name}")
             amen = pd.read_csv(path)[["lat", "lon"]].dropna().to_numpy()
             if len(amen) == 0:
-                continue
-            d = _haversine_km(
-                coords[:, None, 0], coords[:, None, 1], amen[None, :, 0], amen[None, :, 1]
-            )
-            num = (d <= radius_km).sum(axis=1)
-            scores += w["wG"] * num + w["beta"] * w["wH"] * np.minimum(num, w["c_cap"])
+                num = np.zeros(len(stations), dtype=int)
+            else:
+                d = _haversine_km(
+                    coords[:, None, 0], coords[:, None, 1], amen[None, :, 0], amen[None, :, 1]
+                )
+                num = (d <= radius_km).sum(axis=1)
+            counts[subgroup] = num
+            G += w["wG"] * (num >= 1)
+            H += w["beta"] * w["wH"] * np.minimum(num, w["c_cap"])
 
+    return {"counts": counts, "G": G, "H": H, "alpha": alpha, "dist_centre_km": dist_centre,
+            "D_raw": alpha * G + H}
+
+
+def station_accessibility_scores(
+    stations: list[Station], radius_km: float = RADIUS_KM
+) -> np.ndarray:
+    """Indicator D (amenity accessibility) per station, as in the paper, normalised to [0, 1].
+
+    D = alpha * G + H with G = sum wG * delta (subgroup present within ``radius_km`` of the
+    station's azimuth-adjusted position) and H = sum beta * wH * min(n, c_cap); alpha depends on
+    the distance from the city centre (see ``alpha_by_distance``). Min-max normalised.
+    """
+    scores = indicator_d_components(stations, radius_km)["D_raw"]
     lo, hi = scores.min(), scores.max()
     if hi != lo:
         scores = (scores - lo) / (hi - lo)

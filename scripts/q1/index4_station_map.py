@@ -45,20 +45,29 @@ STATIONS_CSV = BASE_PATH.parent / "output" / "stations.csv"
 VIEW_KM = 1.9  # half-width of the map window
 BW_KM = 0.15  # heatmap kernel bandwidth
 
+# Groups and subgroups of indicator D, named as in Table 1 of the paper (27 subgroups, 6 groups).
 GROUPS = {
-    "Obrazovanje_i_briga_o_djeci": ("Education & childcare", "#2a78d6", "o"),
-    "Zdravlje_i_socijalna_zastita": ("Health & social care", "#eb6834", "s"),
+    "Obrazovanje_i_briga_o_djeci": ("Education & Childcare", "#2a78d6", "o"),
+    "Zdravlje_i_socijalna_zastita": ("Health & protection", "#eb6834", "s"),
     "Administracija_i_javne_sluzbe": ("Administration & public services", "#1baf7a", "D"),
-    "Mobilnost_i_povezanost": ("Mobility & connectivity", "#eda100", "^"),
+    "Trgovina_i_usluge": ("Retail & Services", "#cc79a7", "P"),
+    "Rekreacija_i_kultura": ("Recreation & Culture", "#8c564b", "v"),
+    "Mobilnost_i_povezanost": ("Mobility & Connectivity", "#eda100", "^"),
 }
 SUBGROUP_LABELS = {
-    "Vrtici_i_jaslice": "Kindergartens", "Osnovne_skole": "Primary schools", "Srednje_skole": "Secondary schools",
-    "Fakulteti_i_univerziteti": "Universities", "Biblioteke": "Libraries", "Bolnice": "Hospitals",
-    "Domovi_zdravlja_i_ambulante": "Health centres", "Apoteke": "Pharmacies",
-    "Centri_za_socijalni_rad": "Social work centres", "Poliklinike": "Polyclinics", "Posta": "Post offices",
-    "Opstina_i_gradske_sluzbe": "Town hall", "Banke_i_bankomati": "Banks & ATMs",
-    "Policija_i_vatrogasci": "Police & fire", "Stanice_javnog_prevoza": "Bus stops",
-    "Biciklisticka_infrastruktura": "Cycleways", "Parking": "Parking",
+    "Vrtici_i_jaslice": "Kindergartens / nurseries", "Osnovne_skole": "Primary schools",
+    "Srednje_skole": "Secondary schools", "Biblioteke": "Libraries",
+    "Bolnice": "Hospitals", "Domovi_zdravlja_i_ambulante": "Health centers / clinics", "Apoteke": "Pharmacies",
+    "Centri_za_socijalni_rad": "Social work centers", "Poliklinike": "Polyclinics",
+    "Posta": "Post offices", "Opstina_i_gradske_sluzbe": "Municipality / city services",
+    "Banke_i_bankomati": "Banks / ATMs", "Policija_i_vatrogasci": "Police / fire service",
+    "Trzni_centri": "Shopping centers", "Pekare_mesare_i_pijace": "Bakeries, butchers, markets",
+    "Vece_trgovine": "Larger stores", "Drogerije": "Drugstores", "Servisi": "Services",
+    "Ugostiteljski_objekti": "Hospitality", "Parkovi_i_zelene_povrsine": "Parks and green spaces",
+    "Sportski_kompleksi": "Sports complexes", "Sportski_tereni_i_teretane": "Sports fields / gyms",
+    "Kulturni_objekti": "Cultural facilities", "Vjerski_objekti": "Religious facilities",
+    "Stanice_javnog_prevoza": "Public transport stops", "Biciklisticka_infrastruktura": "Cycling infrastructure",
+    "Parking": "Parking areas",
 }
 # Public Overpass servers, tried in turn; overpass-api.de is often at capacity.
 OVERPASS_ENDPOINTS = [

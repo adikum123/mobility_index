@@ -95,7 +95,7 @@ def fetch_and_save_data():
     for group, subgroups in AMENITIES_CONFIG.items():
         for subgroup, tags in subgroups.items():
             request_tags = {
-                k: v for k, v in tags.items() if k not in {"weights", "filters"}
+                k: v for k, v in tags.items() if k not in {"weights", "filters", "paper_label"}
             }
             print(f"Fetching: {group} → {subgroup}")
             gdf = ox.features_from_place(PLACE_NAME, tags=request_tags)
